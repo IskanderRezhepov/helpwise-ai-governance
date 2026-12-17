@@ -1,0 +1,8 @@
+[
+  {"id": 1, "category": "VPN", "title": "VPN disconnects repeatedly", "content": "Check whether your internet connection is stable. Restart the approved VPN client. Confirm that the university VPN profile is current. If the issue persists, contact IT support."},
+  {"id": 2, "category": "VPN", "title": "VPN credentials rejected", "content": "Confirm your university account credentials. Check whether the VPN profile uses current login settings. Never share your password with IT staff."},
+  {"id": 3, "category": "Network", "title": "University Wi-Fi connection fails", "content": "Confirm that the correct campus network is selected. Forget and reconnect to the network. Follow the university's official Wi-Fi configuration guidance."},
+  {"id": 4, "category": "Email", "title": "Outlook login fails after password update", "content": "Restart Outlook. Check the account sign-in page. Update saved credentials using the official university account instructions; escalate if multi-factor authentication fails."},
+  {"id": 5, "category": "Software", "title": "Microsoft Teams sign-in errors", "content": "Restart the Teams application. Confirm the correct university account is selected and that network access is available. Contact IT if login is blocked."},
+  {"id": 6, "category": "Printer", "title": "Library printer unavailable", "content": "Check whether the printer is powered on and shows an error. Verify that the correct university printer is selected. Contact staff for hardware faults."}
+]
