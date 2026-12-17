@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>HelpWise AI Governance Demo</title>
+    <style>body{font-family:system-ui;max-width:1050px;margin:35px auto;padding:15px;color:#16283a}
+    h1{color:#1d507b}textarea,input{padding:10px;box-sizing:border-box}textarea{width:100%;height:85px}
+    button{background:#175f99;color:white;border:0;padding:11px 15px;border-radius:6px;cursor:pointer;margin:6px 5px 6px 0}
+    pre{white-space:pre-wrap;background:#f1f5f9;padding:16px;border-radius:7px}
+    .panel{border:1px solid #cbd5e1;border-radius:8px;padding:18px;margin:18px 0}.charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .chartbox{border:1px solid #d7dee7;border-radius:7px;padding:10px}.chartbox h3{margin:0 0 8px;font-size:15px}canvas{width:100%;height:190px}
+    .alert{padding:10px;border-radius:6px;background:#fff3cd;margin:8px 0}.ok{background:#e7f6ec}</style>
+    <h1>HelpWise AI · Unit 10 Governance Demo</h1>
+    <p>AI matches tickets to approved articles. Uncertain cases go to human support. Use fictional data and a token from the server console.</p>
+    <section class="panel"><h2>1. Submit IT incident</h2><p>Demo token <input type="password" id="token"></p>
+    <textarea id="issue">My university VPN disconnects every five minutes.</textarea>
+    <p><button onclick="ticket()">Submit ticket</button></p><pre id="ticketOut">Submit a ticket to see a recommendation.</pre></section>
+    <section class="panel"><h2>2. Human/user double-check</h2><p>Ticket ID <input type="number" id="ticketId" min="1" value="1"></p>
+    <button onclick="feedback('helpful')">Solution worked</button><button onclick="feedback('failed')">Solution failed → human queue</button>
+    <button onclick="feedback('contested')">Contest</button>
+    <p>Reviewer only. Use the reviewer token above.</p>
+    Queue ID <input id="qid" type="number" min="1" value="1">
+    <select id="decision">{% for choice in decisions %}<option>{{ choice }}</option>{% endfor %}</select>
+    <input id="reason" placeholder="Reason without personal data">
+    <button onclick="decide()">Record review</button>
+    <button onclick="queue()">View review queue</button><pre id="feedbackOut">Feedback confirms the suggestion or escalates the ticket.</pre></section>
+    <section class="panel"><h2>3. Data export API</h2><p>User ID <input id="rightsUser" value="student-001"></p>
+    <button onclick="exportData()">Export my data</button><pre id="rightsOut"></pre></section>
+    <section class="panel"><h2>4. Monitoring dashboard</h2>
+    <button onclick="dashboard()">Refresh dashboard</button><button onclick="simulate()">Run synthetic drift scenario</button>
+    <button onclick="recover()">Admin: acknowledge and recover (demo)</button>
+    <div id="status"></div><div id="alerts"></div>
+    <div class="charts">
+      <div class="chartbox"><h3>Accuracy — alarm below {{ (limits.accuracy * 100)|round|int }}%</h3><canvas id="cAccuracy" width="460" height="190"></canvas></div>
+      <div class="chartbox"><h3>Wrong high-confidence — alarm above {{ (limits.wrong_high_confidence * 100)|round|int }}%</h3><canvas id="cWrong" width="460" height="190"></canvas></div>
+      <div class="chartbox"><h3>Escalation rate — alarm above {{ (limits.escalation * 100)|round|int }}%</h3><canvas id="cEsc" width="460" height="190"></canvas></div>
+      <div class="chartbox"><h3>Feedback coverage — alarm below {{ (limits.feedback_coverage * 100)|round|int }}%</h3><canvas id="cFeedback" width="460" height="190"></canvas></div>
+    </div><pre id="dashOut"></pre></section>
+    <script>
+    const limits = {{ limits|tojson }};
+    async function call(path,method='GET',body){let r=await fetch(path,{method,headers:{Authorization:'Bearer '+document.getElementById('token').value.trim(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});let d=await r.json();d.http_status=r.status;return d}
+    async function ticket(){let d=await call('/api/tickets','POST',{description:document.getElementById('issue').value});document.getElementById('ticketOut').textContent=JSON.stringify(d,null,2);if(d.ticket_id)document.getElementById('ticketId').value=d.ticket_id}
+    async function feedback(value){let id=document.getElementById('ticketId').value;let d=await call('/api/tickets/'+id+'/feedback','POST',{outcome:value});document.getElementById('feedbackOut').textContent=JSON.stringify(d,null,2);dashboard()}
+    async function decide(){
+      const get=id=>document.getElementById(id).value;
+      const result=await call('/api/review-queue/'+get('qid')+'/decide','POST',
+        {decision:get('decision'),reason:get('reason')});
+      document.getElementById('feedbackOut').textContent=JSON.stringify(result,null,2);
+    }
+    async function queue(){document.getElementById('feedbackOut').textContent=JSON.stringify(await call('/api/review-queue'),null,2)}
+    async function exportData(){let u=document.getElementById('rightsUser').value;document.getElementById('rightsOut').textContent=JSON.stringify(await call('/api/users/'+encodeURIComponent(u)+'/export'),null,2)}
+    function drawChart(id,values,threshold,mode){const c=document.getElementById(id),x=c.getContext('2d'),w=c.width,h=c.height,p=34;x.clearRect(0,0,w,h);x.strokeStyle='#94a3b8';x.lineWidth=1;x.beginPath();x.moveTo(p,10);x.lineTo(p,h-p);x.lineTo(w-8,h-p);x.stroke();for(let i=0;i<=4;i++){let y=10+(h-p-10)*i/4;x.fillStyle='#64748b';x.font='11px system-ui';x.fillText(String(Math.round((1-i/4)*100))+'%',2,y+4)}const yy=v=>10+(1-v)*(h-p-10),xx=i=>p+(w-p-12)*(values.length<=1?0:i/(values.length-1));x.setLineDash([6,4]);x.strokeStyle='#b45309';x.beginPath();x.moveTo(p,yy(threshold));x.lineTo(w-8,yy(threshold));x.stroke();x.setLineDash([]);if(!values.length)return;x.strokeStyle='#175f99';x.lineWidth=2;x.beginPath();values.forEach((v,i)=>{i?x.lineTo(xx(i),yy(v)):x.moveTo(xx(i),yy(v))});x.stroke();values.forEach((v,i)=>{x.fillStyle=(mode==='min'?v<threshold:v>threshold)?'#b91c1c':'#175f99';x.beginPath();x.arc(xx(i),yy(v),4,0,Math.PI*2);x.fill();x.fillStyle='#334155';x.fillText(String(i+1),xx(i)-3,h-9)})}
+    function renderDashboard(d){document.getElementById('status').innerHTML='<div class="'+(d.degraded?'alert':'alert ok')+'"><b>AI recommendations:</b> '+(d.degraded?'DISABLED — safe human routing active':'enabled')+'</div>';document.getElementById('alerts').innerHTML=(d.alerts||[]).slice(0,8).map(a=>'<div class="alert">Alert: '+a.detail+'</div>').join('');let e=d.evaluations||[];
+      drawChart('cAccuracy',e.map(v=>v.accuracy),limits.accuracy,'min');
+      drawChart('cWrong',e.map(v=>v.wrong_high_confidence),limits.wrong_high_confidence,'max');
+      drawChart('cEsc',e.map(v=>v.escalation),limits.escalation,'max');
+      drawChart('cFeedback',e.map(v=>v.feedback_coverage),limits.feedback_coverage,'min');document.getElementById('dashOut').textContent=JSON.stringify({degraded:d.degraded,ticket_counts:d.ticket_counts,review_queue_waiting:d.review_queue_waiting,evaluation_type:d.evaluation_type},null,2)}
+    async function dashboard(){renderDashboard(await call('/api/dashboard'))}
+    async function simulate(){let d=await call('/api/demo/evaluate','POST',{});await dashboard();document.getElementById('dashOut').textContent=JSON.stringify(d,null,2)}
+    async function recover(){let d=await call('/api/demo/recover','POST',{});await dashboard();document.getElementById('dashOut').textContent=JSON.stringify(d,null,2)}
+    dashboard()
+    </script></html>
